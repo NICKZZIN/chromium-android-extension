@@ -1,0 +1,33 @@
+# M4: Full Manifest V2 compatibility (MV2DeprecationStatus::kNone and SharedArrayBuffer for Android extensions)
+
+diff --git a/extensions/browser/api/webstore_private/webstore_private_api.cc b/extensions/browser/api/webstore_private/webstore_private_api.cc
+index 16d3f42..c763ec0 100644
+--- a/extensions/browser/api/webstore_private/webstore_private_api.cc
++++ b/extensions/browser/api/webstore_private/webstore_private_api.cc
+@@ -1619,7 +1619,7 @@ ExtensionFunction::ResponseAction
+ WebstorePrivateGetMV2DeprecationStatusFunction::Run() {
+   return RespondNow(ArgumentList(
+       api::webstore_private::GetMV2DeprecationStatus::Results::Create(
+-          api::webstore_private::MV2DeprecationStatus::kHardDisable)));
++          api::webstore_private::MV2DeprecationStatus::kNone)));
+ }
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+diff --git a/extensions/renderer/dispatcher.cc b/extensions/renderer/dispatcher.cc
+index 5bb4f1d..6cdacd4 100644
+--- a/extensions/renderer/dispatcher.cc
++++ b/extensions/renderer/dispatcher.cc
+@@ -340,10 +340,9 @@ Dispatcher::Dispatcher(
+   WebSecurityPolicy::RegisterURLSchemeAsNotAllowingJavascriptURLs(
+       extension_scheme);
+ 
+-#if !BUILDFLAG(IS_ANDROID)
+-  // Currently, extensions are only available on desktop, and are process-
+-  // separated from regular web contents. Therefore, it is safe to give them
+-  // access to SharedArrayBuffers.
++#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_EXTENSIONS_CORE)
++  // Extensions are process-separated from regular web contents. Therefore, it
++  // is safe to give them access to SharedArrayBuffers.
+   WebSecurityPolicy::RegisterURLSchemeAsAllowingSharedArrayBuffers(
+       extension_scheme);
+ #endif

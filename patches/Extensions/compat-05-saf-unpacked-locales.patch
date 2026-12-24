@@ -1,0 +1,68 @@
+# M5: Fast-path Android SAF VirtualDocumentPath resolution and content:// _locales support for Load Unpacked
+
+diff --git a/base/android/java/src/org/chromium/base/VirtualDocumentPath.java b/base/android/java/src/org/chromium/base/VirtualDocumentPath.java
+index 5597fdd..ea4c7d3 100644
+--- a/base/android/java/src/org/chromium/base/VirtualDocumentPath.java
++++ b/base/android/java/src/org/chromium/base/VirtualDocumentPath.java
+@@ -211,6 +211,17 @@ class VirtualDocumentPath {
+     ResolveResult resolveDocument() {
+         Uri tree = DocumentsContract.buildTreeDocumentUri(mAuthority, mTreeId);
+         Uri rootUri = DocumentsContract.buildDocumentUriUsingTree(tree, mTreeId);
++        if ("com.android.externalstorage.documents".equals(mAuthority)
++                && mRelativePath.length > 0) {
++            String rel = String.join("/", mRelativePath);
++            String targetDocId = mTreeId.endsWith(":") ? mTreeId + rel : mTreeId + "/" + rel;
++            ResolveResult fast =
++                    queryDocument(
++                            tree, DocumentsContract.buildDocumentUriUsingTree(tree, targetDocId), null);
++            if (fast.status == FileError.FILE_OK) {
++                return fast;
++            }
++        }
+         ResolveResult current = queryDocument(tree, rootUri, null);
+         for (String name : mRelativePath) {
+             if (current.status != FileError.FILE_OK || current.contentUri == null) {
+diff --git a/extensions/browser/unpacked_installer.cc b/extensions/browser/unpacked_installer.cc
+index 642115f..dc18883 100644
+--- a/extensions/browser/unpacked_installer.cc
++++ b/extensions/browser/unpacked_installer.cc
+@@ -318,8 +318,9 @@ bool UnpackedInstaller::LoadExtension(mojom::ManifestLocation location,
+       file_util::LoadExtension(extension_path_, location, flags, error);
+ 
+   return extension_ &&
+-         extension_l10n_util::ValidateExtensionLocales(
+-             extension_path_, *extension_->manifest()->value(), error) &&
++         (extension_path_.IsVirtualDocumentPath() ||
++          extension_l10n_util::ValidateExtensionLocales(
++              extension_path_, *extension_->manifest()->value(), error)) &&
+          IndexAndPersistRulesIfNeeded(error);
+ }
+ 
+diff --git a/extensions/common/extension_l10n_util.cc b/extensions/common/extension_l10n_util.cc
+index e9dafd9..00dd854 100644
+--- a/extensions/common/extension_l10n_util.cc
++++ b/extensions/common/extension_l10n_util.cc
+@@ -453,6 +453,9 @@ std::set<LanguageTag> GetValidLocales(const base::FilePath& locale_path,
+   base::FilePath locale_folder;
+   std::set<LanguageTag> valid_locales;
+   while (!(locale_folder = locales.Next()).empty()) {
++    if (locale_folder.IsContentUri()) {
++      locale_folder = locale_path.Append(locales.GetInfo().GetName());
++    }
+     std::string locale_name = locale_folder.BaseName().MaybeAsASCII();
+     if (locale_name.empty()) {
+       NOTREACHED();  // Not ASCII.
+diff --git a/extensions/common/manifest_handlers/default_locale_handler.cc b/extensions/common/manifest_handlers/default_locale_handler.cc
+index 46c6187..197a5f3 100644
+--- a/extensions/common/manifest_handlers/default_locale_handler.cc
++++ b/extensions/common/manifest_handlers/default_locale_handler.cc
+@@ -95,6 +95,9 @@ bool DefaultLocaleHandler::Validate(
+ 
+   base::FilePath locale_path;
+   while (!(locale_path = locales.Next()).empty()) {
++    if (locale_path.IsContentUri()) {
++      locale_path = path.Append(locales.GetInfo().GetName());
++    }
+     if (extension_l10n_util::ShouldSkipValidation(path, locale_path,
+                                                   all_locales))
+       continue;

@@ -1,0 +1,84 @@
+# M3: Unblock Android install dialog touch filter, default CRX/Cr24 install prompts on Android, and default Desktop UA on extension stores
+
+diff --git a/chrome/browser/extensions/extension_management.cc b/chrome/browser/extensions/extension_management.cc
+index 39ba473..2bf83c5 100644
+--- a/chrome/browser/extensions/extension_management.cc
++++ b/chrome/browser/extensions/extension_management.cc
+@@ -397,11 +397,19 @@ bool ExtensionManagement::IsOffstoreInstallAllowed(
+     const GURL& referrer_url) const {
+   const base::CommandLine& command_line =
+       *base::CommandLine::ForCurrentProcess();
++#if BUILDFLAG(IS_ANDROID)
++  if (!command_line.HasSwitch("extension-mime-request-handling") ||
++      command_line.GetSwitchValueASCII("extension-mime-request-handling") !=
++          "download-as-regular-file") {
++    return true;
++  }
++#else
+   if (command_line.HasSwitch("extension-mime-request-handling") &&
+       command_line.GetSwitchValueASCII("extension-mime-request-handling") ==
+       "always-prompt-for-install") {
+     return true;
+   }
++#endif
+   // No allowed install sites specified, disallow by default.
+   if (!global_settings_->install_sources.has_value())
+     return false;
+diff --git a/chrome/browser/ui/android/desktop_site/java/src/org/chromium/chrome/browser/desktop_site/DesktopSiteUtils.java b/chrome/browser/ui/android/desktop_site/java/src/org/chromium/chrome/browser/desktop_site/DesktopSiteUtils.java
+index 17771ba..ce498e7 100644
+--- a/chrome/browser/ui/android/desktop_site/java/src/org/chromium/chrome/browser/desktop_site/DesktopSiteUtils.java
++++ b/chrome/browser/ui/android/desktop_site/java/src/org/chromium/chrome/browser/desktop_site/DesktopSiteUtils.java
+@@ -192,6 +192,18 @@ public class DesktopSiteUtils {
+      * @param profile The current {@link Profile}.
+      */
+     public static void maybeDefaultEnableWindowSetting(Activity activity, Profile profile) {
++        WebsitePreferenceBridge.setContentSettingCustomScope(
++                profile,
++                ContentSettingsType.REQUEST_DESKTOP_SITE,
++                "[*.]chromewebstore.google.com",
++                SITE_WILDCARD,
++                ContentSetting.ALLOW);
++        WebsitePreferenceBridge.setContentSettingCustomScope(
++                profile,
++                ContentSettingsType.REQUEST_DESKTOP_SITE,
++                "[*.]microsoftedge.microsoft.com",
++                SITE_WILDCARD,
++                ContentSetting.ALLOW);
+         int smallestScreenWidthDp = DisplayUtil.getCurrentSmallestScreenWidth(activity);
+         boolean isOnExternalDisplay = isOnExternalDisplay(activity);
+         if (isOnExternalDisplay
+diff --git a/chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionInstallDialogBridge.java b/chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionInstallDialogBridge.java
+index d034064..780b473 100644
+--- a/chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionInstallDialogBridge.java
++++ b/chrome/browser/ui/android/extensions/java/src/org/chromium/chrome/browser/ui/extensions/ExtensionInstallDialogBridge.java
+@@ -69,7 +69,7 @@ public class ExtensionInstallDialogBridge implements ModalDialogProperties.Contr
+         this.mPropertyModelBuilder =
+                 new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
+                         .with(ModalDialogProperties.CONTROLLER, this)
+-                        .with(ModalDialogProperties.FILTER_TOUCH_FOR_SECURITY, true)
++                        .with(ModalDialogProperties.FILTER_TOUCH_FOR_SECURITY, false)
+                         .with(
+                                 ModalDialogProperties.BUTTON_TAP_PROTECTION_PERIOD_MS,
+                                 UiUtils.PROMPT_INPUT_PROTECTION_SHORT_DELAY_MS);
+diff --git a/extensions/browser/extension_util.cc b/extensions/browser/extension_util.cc
+index d48b8fb..903c22e 100644
+--- a/extensions/browser/extension_util.cc
++++ b/extensions/browser/extension_util.cc
+@@ -621,9 +621,15 @@ bool IsExtensionDownload(const download::DownloadItem& download_item) {
+ 
+   const base::CommandLine& command_line =
+       *base::CommandLine::ForCurrentProcess();
+-  if (command_line.HasSwitch("extension-mime-request-handling") &&
++#if BUILDFLAG(IS_ANDROID)
++  const bool should_sniff_crx = !ShouldDownloadAsRegularFile();
++#else
++  const bool should_sniff_crx =
++      command_line.HasSwitch("extension-mime-request-handling") &&
+       command_line.GetSwitchValueASCII("extension-mime-request-handling") ==
+-      "always-prompt-for-install") {
++          "always-prompt-for-install";
++#endif
++  if (should_sniff_crx) {
+     const base::FilePath& target_path = download_item.GetTargetFilePath();
+     base::File file(target_path, base::File::Flags::FLAG_OPEN |
+                                   base::File::Flags::FLAG_READ);

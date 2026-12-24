@@ -1,0 +1,9 @@
+Extensions/compat-01-phone-toolbar-and-popups.patch
+Extensions/compat-02-extension-process-lifecycle.patch
+Extensions/compat-03-crx-and-stores-install.patch
+Extensions/compat-04-manifest-v2-full.patch
+Extensions/compat-05-saf-unpacked-locales.patch
+Extensions/compat-06-ntp-and-settings-overrides.patch
+Extensions/compat-07-incognito-extensions.patch
+Extensions/compat-08-webui-mobile.patch
+Extensions/compat-09-devtools-mobile.patch

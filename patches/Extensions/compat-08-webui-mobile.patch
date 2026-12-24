@@ -1,0 +1,28 @@
+# M8: Mobile responsiveness and vertical touch scrolling for chrome://extensions
+
+diff --git a/chrome/browser/resources/extensions/shared_vars.css b/chrome/browser/resources/extensions/shared_vars.css
+index 2c4ab40..c6ff06d 100644
+--- a/chrome/browser/resources/extensions/shared_vars.css
++++ b/chrome/browser/resources/extensions/shared_vars.css
+@@ -18,7 +18,7 @@ html {
+   --extensions-card-height: 160px;
+   --separator-gap: 9px;
+   --sidebar-width: 256px;
+-  --cr-toolbar-field-width: 680px;
++  --cr-toolbar-field-width: min(680px, 96vw);
+   --paper-grey-300: #e0e0e0;
+   --panel-icon-color: var(--google-grey-700);
+ }
+diff --git a/chrome/browser/resources/extensions/toggle_row.css b/chrome/browser/resources/extensions/toggle_row.css
+index bc5311b..d59786d 100644
+--- a/chrome/browser/resources/extensions/toggle_row.css
++++ b/chrome/browser/resources/extensions/toggle_row.css
+@@ -11,7 +11,7 @@
+ :host {
+   align-items: center;
+   display: flex;
+-  touch-action: none;
++  touch-action: pan-y;
+ }
+ 
+ input {
